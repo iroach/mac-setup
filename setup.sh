@@ -7,7 +7,8 @@
 #   rustup    -> Rust
 #   Oh My Zsh -> shell
 #   Claude Code (native installer, updates itself)
-#   dotfiles/ -> Git settings (included), gitignore, Ghostty config, zsh aliases (linked)
+#   dotfiles/ -> Git settings (included), gitignore, Ghostty config, zsh aliases,
+#               Claude Code status line (linked)
 #   Finally pins Ghostty to the Dock and opens it with the new shell loaded.
 #
 # Safe to run again, also on a Mac that's already set up: each step skips what is
@@ -204,6 +205,23 @@ link() {
 link gitignore_global ~/.gitignore_global
 link ghostty/config   ~/.config/ghostty/config
 link zsh/aliases.zsh  ~/.oh-my-zsh/custom/aliases.zsh
+link claude/statusline-command.sh ~/.claude/statusline-command.sh
+
+# Claude Code status line: ~/.claude/settings.json stays your own file (Claude Code
+# writes to it), so just add a statusLine entry, and only if it has none yet.
+CLAUDE_SETTINGS=~/.claude/settings.json
+mkdir -p ~/.claude
+[[ -s "$CLAUDE_SETTINGS" ]] || print '{}' > "$CLAUDE_SETTINGS"
+if ! jq -e 'has("statusLine")' "$CLAUDE_SETTINGS" >/dev/null 2>&1; then
+  if jq '. + {statusLine: {type: "command", command: "bash ~/.claude/statusline-command.sh"}}' \
+       "$CLAUDE_SETTINGS" > "$CLAUDE_SETTINGS.tmp" 2>/dev/null; then
+    mv "$CLAUDE_SETTINGS.tmp" "$CLAUDE_SETTINGS"
+    print "  $CLAUDE_SETTINGS: added the status line"
+  else
+    rm -f "$CLAUDE_SETTINGS.tmp"
+    print -P "  %F{yellow}Couldn't read $CLAUDE_SETTINGS as JSON; add the status line by hand (see README).%f"
+  fi
+fi
 
 # --- 9. Make ~/mac-setup a Git repo (if it was downloaded with curl) so `git pull` works ---
 # Only ever ~/mac-setup: never turn some other folder (like your home folder) into this repo.

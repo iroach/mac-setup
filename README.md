@@ -54,6 +54,7 @@ The script is safe to run again, including on a Mac set up by hand:
 - Homebrew packages and Rails that are already installed are **not** upgraded (`brew bundle --no-upgrade`, `gem install --conservative`). `update-mac` upgrades Homebrew packages later. To upgrade Rails: `gem update rails`
 - an app already in `/Applications` but not installed by Homebrew (e.g. Ghostty from its website) makes its Brewfile line fail; the script warns and carries on
 - your `~/.gitconfig` is kept; the shared settings are only *included* from it
+- your `~/.claude/settings.json` is kept; the status line is only added if it has none
 - a dotfile it replaces is kept as `<name>.backup`
 
 Things worth checking first on an older Mac:
@@ -96,6 +97,7 @@ After pushing a change, `raw.githubusercontent.com` can serve the old `setup.sh`
     - `update-mac`: pull the latest setup, upgrade Homebrew packages and rerun the setup
     - `bwls [search]`: a readable list of Bitwarden items, name and username only. Unlock first: `export BW_SESSION="$(bw unlock --raw)"`
     - the `ghostty` command on your PATH (e.g. `ghostty +list-themes`)
+  - `claude/statusline-command.sh` → linked to `~/.claude/statusline-command.sh`: the Claude Code status line, styled like the robbyrussell prompt plus model and context used (`➜  mac-setup git:(main) │ Opus 5.5 │ ctx 42%`). The setup adds it to `~/.claude/settings.json` only if that file has no `statusLine` yet; by hand: `"statusLine": {"type": "command", "command": "bash ~/.claude/statusline-command.sh"}`
 - `speed-tests/`: disk and build speed tests and results
   - `disk-speed.sh`: measure disk speed with fio, like Blackmagic Disk Speed Test but from the command line (it also works in a VM, where the App Store doesn't). `zsh ~/mac-setup/speed-tests/disk-speed.sh` tests the disk your home folder is on; add a path such as `/Volumes/Ext` to test another disk, or `--quick` to skip the large uncached read. Uses the same settings everywhere, so results from different Macs can be compared.
   - `results.csv`: every run, with model, VM and FileVault columns. `disk-speed.sh --save` adds a run
