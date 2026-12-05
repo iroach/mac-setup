@@ -60,6 +60,7 @@ cask "codex"
 cask "copilot-cli"
 cask "meld"
 cask "git-credential-manager"
+cask "github"            # GitHub Desktop
 
 # No fonts: Ghostty uses the built-in SF Mono. Nerd Fonts (e.g. font-jetbrains-mono-nerd-font)
 # unpack 100-150 font files / 250-400 MB each and stall setup for minutes.
