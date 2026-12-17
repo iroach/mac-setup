@@ -159,6 +159,13 @@ mise exec -- gem install rails --no-document --conservative
 # Cloudflare: cf = Cloudflare API (beta), wrangler = Workers/Pages development
 mise exec -- npm install -g yarn cf wrangler
 mise reshim
+# Tab completion for cf. Written to Oh My Zsh's completions folder (already on fpath,
+# like gh's) rather than generated in ~/.zshrc, so new shells don't run cf at startup.
+# Rewritten on every run, so it stays in step with cf updates.
+mkdir -p ~/.oh-my-zsh/cache/completions
+mise exec -- cf complete zsh >| ~/.oh-my-zsh/cache/completions/_cf \
+  || { rm -f ~/.oh-my-zsh/cache/completions/_cf
+       print -P "  %F{yellow}Couldn't write cf completions; continuing.%f"; }
 
 # --- 7. Claude Code ---
 step "Claude Code"
