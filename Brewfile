@@ -49,6 +49,7 @@ brew "libpst"
 brew "guile"
 brew "jmeter"
 brew "nmap"
+brew "wireshark"       # tshark and the other Wireshark command-line tools (no GUI)
 
 # --- Virtual machines ---
 brew "openai/tools/tart"
