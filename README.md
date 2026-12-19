@@ -11,7 +11,7 @@ Sets up a Mac for development with one command. The goal is the best setup for a
 | Shell | [Oh My Zsh](https://ohmyz.sh), zoxide, fzf |
 | Terminal | [Ghostty](https://ghostty.org) (pinned to the Dock) |
 | AI tools | Claude Code, Codex CLI, ChatGPT desktop app (includes Codex), Copilot CLI |
-| Cloud | AWS CLI, Cloudflare (`cf` with zsh tab completion, `wrangler`, `cloudflared`) |
+| Cloud | AWS CLI, Cloudflare (`cf` with zsh tab completion, `wrangler`, `cloudflared`, WARP client) |
 | Passwords | Bitwarden CLI (`bw`) |
 
 Each language version is managed by exactly one tool, so there is never any doubt about which `python`, `ruby` or `node` you get. Homebrew is not used for language versions.
@@ -31,13 +31,15 @@ On an Intel Mac, the first run takes hours, not minutes: see [On an Intel Mac](#
 The script:
 
 1. downloads this repo to `~/mac-setup` (or updates it, if it's already there)
-2. asks for your password, and once more soon after, for git-credential-manager's installer (Homebrew clears the saved password before it runs an installer that needs it)
+2. asks for your password, and once more soon after, for the git-credential-manager and Cloudflare WARP installers (Homebrew clears the saved password before it runs an installer that needs it)
 3. installs the Xcode Command Line Tools (which include git), then Homebrew. If a dialog asks to install the Command Line Tools, click Install; the script carries on by itself when they're installed
 4. installs everything in the `Brewfile`
 5. installs Oh My Zsh, then Python (uv), Rust (rustup), Ruby, Rails and Node (mise), and Claude Code
 6. sets up the dotfiles (see below)
 7. turns `~/mac-setup` into a Git repo connected to GitHub
 8. prints the installed versions, pins Ghostty to the Dock and opens it with the new shell loaded
+
+Cloudflare WARP needs two steps by hand: open it and allow its VPN configuration (or network extension) when macOS asks, then sign in, to your Cloudflare Zero Trust team or with the free consumer WARP. Until then it does nothing.
 
 `swiftlint` needs the full Xcode app, not just the Command Line Tools. Without Xcode, its Brewfile line fails and the script warns and carries on. Install Xcode, open it once, then run `brew install swiftlint` (or the script again). Xcode comes from the App Store, or from the [Apple Developer website](https://developer.apple.com/download/all/?q=xcode) (sign in with your Apple Account; no paid membership needed): download the `.xip`, open it to expand it, and move `Xcode.app` to `/Applications`. The website is also the way to get older Xcode versions, and to get Xcode in a VM, where the App Store doesn't work.
 

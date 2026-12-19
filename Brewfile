@@ -62,6 +62,7 @@ cask "chatgpt"          # Includes Codex on desktop
 cask "copilot-cli"
 cask "meld"
 cask "git-credential-manager"
+cask "cloudflare-warp"   # Cloudflare WARP (VPN / Zero Trust client)
 cask "github"            # GitHub Desktop
 
 # No fonts: Ghostty uses the built-in SF Mono. Nerd Fonts (e.g. font-jetbrains-mono-nerd-font)
