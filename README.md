@@ -85,7 +85,9 @@ The script works, but the first run is slow. Homebrew supports Intel Macs only a
 update-mac
 ```
 
-This pulls the latest version of `~/mac-setup`, upgrades Homebrew packages (`brew upgrade`), reruns `setup.sh`, and restarts the shell. The long form is `cd ~/mac-setup && git pull && brew upgrade && zsh setup.sh`.
+This pulls the latest version of this repo, upgrades Homebrew packages (`brew upgrade`), reruns `setup.sh`, and restarts the shell. The long form is `cd ~/mac-setup && git pull && brew upgrade && zsh setup.sh`.
+
+The repo doesn't have to be in `~/mac-setup`: if you cloned it somewhere else and ran `setup.sh` from there, `update-mac` uses that folder (it follows the link to `aliases.zsh` that `setup.sh` made). If you move the repo later, run `setup.sh` from its new place once, to update the links.
 
 After pushing a change, `raw.githubusercontent.com` can serve the old `setup.sh` for up to about 5 minutes, so the curl one-liner may lag behind. `update-mac` doesn't have that delay.
 
