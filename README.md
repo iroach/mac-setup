@@ -32,7 +32,7 @@ The script:
 
 1. downloads this repo to `~/mac-setup` (or updates it, if it's already there)
 2. asks for your password once
-3. installs Homebrew, which also installs the Xcode Command Line Tools and git
+3. installs Homebrew, which also installs the Xcode Command Line Tools and git. If a dialog asks to install the Command Line Tools, click Install, then press a key in Terminal when it's done
 4. installs everything in the `Brewfile`
 5. installs Oh My Zsh, then Python (uv), Rust (rustup), Ruby, Rails and Node (mise), and Claude Code
 6. sets up the dotfiles (see below)
@@ -136,14 +136,34 @@ tart set test --disk-size 100
 tart run test                      # no network in the VM? see the notes below
 ```
 
-In the VM (login `admin` / `admin`), open Terminal and run:
+Then start `setup.sh` in the VM, by hand or from your Mac.
+
+**By hand:** in the VM (login `admin` / `admin`), open Terminal and run:
 
 ```sh
 sudo diskutil apfs resizeContainer disk0s2 0     # use the bigger disk ("too small" error = already done)
 curl -fsSL https://raw.githubusercontent.com/iroach/mac-setup/main/setup.sh | zsh
 ```
 
-Then, in the Ghostty window it opens, check:
+**From your Mac** (over SSH, so it also suits an agent such as Claude Code). `setup.sh` still runs in a Terminal window in the VM, so you can watch it and answer its prompts there, and a copy of its output goes to `~/setup.log` in the VM:
+
+```sh
+IP=$(tart ip --wait 120 test)                    # if the VM runs bridged, add --resolver arp
+vm() { ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR admin@$IP "$@"; }   # password: admin
+
+vm <<'EOF'
+sudo diskutil apfs resizeContainer disk0s2 0
+print -r -- "script -q -t 0 ~/setup.log zsh -c 'curl -fsSL https://raw.githubusercontent.com/iroach/mac-setup/main/setup.sh | zsh'" > ~/setup.command
+chmod +x ~/setup.command && open ~/setup.command
+EOF
+
+vm 'tail -f ~/setup.log'                         # follow it (Ctrl+C stops following, not the script)
+vm 'pgrep -f setup.command'                      # no output: it has finished
+```
+
+`open` starts the `.command` file in Terminal without the "allow control of Terminal" prompt that scripting Terminal would trigger. To stop typing the password, add your SSH key once: `vm 'mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys' < ~/.ssh/id_ed25519.pub`.
+
+Then check, in the Ghostty window it opens:
 
 ```sh
 which update-mac bwls ghostty
@@ -152,11 +172,17 @@ git config --global --get-all include.path       # → ~/mac-setup/dotfiles/gitc
 git -C ~/mac-setup status                        # → up to date with origin/main
 ```
 
+Or from your Mac (ignore `can't change option: zle`; it comes from running an interactive shell without a terminal):
+
+```sh
+vm 'zsh -ilc "which update-mac bwls ghostty; python --version; ruby --version; node --version; cf --version; claude --version; git config --global --get-all include.path; git -C ~/mac-setup status -sb | head -1"'
+```
+
 Notes on the VM:
 
-- The vanilla image differs from a brand-new Mac in one way: `sudo` needs no password, so the password prompt isn't really exercised. Like a new Mac, it has no Xcode or Command Line Tools, so Homebrew installs the Command Line Tools and `swiftlint` fails (see above). The `macos-golden-gate-xcode` image has Xcode, but it's a 70 GB download and comes with Homebrew and other tools already installed, so it's no test of a clean Mac.
+- The vanilla image differs from a brand-new Mac in one way: `sudo` needs no password, so the password prompt isn't really exercised. Like a new Mac, it has no Xcode or Command Line Tools, so Homebrew installs the Command Line Tools and `swiftlint` fails (see above). If Software Update doesn't offer the Command Line Tools, a dialog asks to install them: click Install, and when it's done, press a key in the Terminal window that says "Press any key when the installation has completed". The `macos-golden-gate-xcode` image has Xcode, but it's a 70 GB download and comes with Homebrew and other tools already installed, so it's no test of a clean Mac.
 - No network in the VM (System Settings → Network shows a self-assigned `169.254.x.x` address, and `tart ip test` finds none) means Tart's built-in network isn't handing out addresses, which security software or VPN clients on the Mac can cause. Stop the VM (`tart stop test`) and run it bridged instead, so it joins your Mac's own network: `tart run test --net-bridged=en0` (if your Mac doesn't connect through `en0`, `route get default | grep interface` shows the one it uses). Then `tart ip --resolver arp test` finds its address.
-- Copy and paste between your Mac and the VM doesn't work with the vanilla image (that needs the Tart guest agent), so type the commands.
+- Copy and paste between your Mac and the VM doesn't work with the vanilla image (that needs the Tart guest agent), so type the commands, or start them from your Mac as above.
 - `tart list` shows your VMs; `tart delete test` removes one; `tart prune --entries=caches --older-than=0` removes downloaded images (it needs a limit such as `--older-than`).
 
 ## Open ideas

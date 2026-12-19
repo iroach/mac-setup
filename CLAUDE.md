@@ -24,6 +24,16 @@ A public repo that sets up a Mac with one command: `curl -fsSL https://raw.githu
 
 - Check: `zsh -n setup.sh` and `zsh -n dotfiles/zsh/aliases.zsh`.
 - Test real changes on a clean Tart VM (README → Testing). Don't run `setup.sh` on the user's own Mac to test it.
+
+## Testing in a Tart VM (as an agent)
+
+Follow README → Testing, "From your Mac". The user wants to watch: start `setup.sh` in the VM's Terminal window with `open ~/setup.command`, never hidden in an SSH session, and follow `~/setup.log` over SSH.
+
+- Start `tart run` in the background with its window (no `--no-graphics`). If `tart ip` finds no address, the Mac's security software is likely blocking Tart's NAT network: stop the VM, run it with `--net-bridged=en0`, and use `tart ip --resolver arp test`.
+- Without a terminal to type the VM password (`admin`), give it to `ssh` through a small script: `SSH_ASKPASS=<script that prints admin> SSH_ASKPASS_REQUIRE=force ssh -o PubkeyAuthentication=no …`. Keep that script in a scratch folder, not the repo.
+- Tell the user when the VM needs them: the Command Line Tools dialog (click Install, then press a key in the VM's Terminal window). Wait for them rather than working around it.
+- Wait for the end by checking `pgrep -f setup.command` in the VM about once a minute, then run the README checks and report any `brew bundle` failure (`swiftlint` fails without Xcode; that's expected).
+- Afterwards, stop and delete only VMs you created (`tart stop test; tart delete test`), and only when the user is done looking. Keep the `golden-gate-vanilla` template.
 - This repo is **public**: no tokens, keys, email addresses or other personal details in files or commit messages. Scan before committing: `grep -rnIE 'ghp_|github_pat_|sk-|AKIA|token=|password=' . --exclude-dir=.git`.
 - Commit with the GitHub noreply address for the `iroach` account, not a personal email.
 - The repo belongs to the `iroach` GitHub account. If `gh` is logged in to several accounts, push with that one: `GH_TOKEN=$(gh auth token -u iroach) git push` or `gh auth switch -u iroach`.
