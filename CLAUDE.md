@@ -29,7 +29,7 @@ A public repo that sets up a Mac with one command: `curl -fsSL https://raw.githu
 
 Follow README → Testing, "From your Mac". The user wants to watch: start `setup.sh` in the VM's Terminal window with `open ~/setup.command`, never hidden in an SSH session, and follow `~/setup.log` over SSH.
 
-- Start `tart run` in the background with its window (no `--no-graphics`) and the README's options (Downloads and Applications shared read-only). If `tart ip` finds no address, the Mac's security software is likely blocking Tart's NAT network: stop the VM, run it with `--net-bridged=en0`, and use `tart ip --resolver arp test`.
+- Start `tart run` in the background with its window (no `--no-graphics`) and the README's options (Downloads shared, Applications read-only). If `tart ip` finds no address, the Mac's security software is likely blocking Tart's NAT network: stop the VM, run it with `--net-bridged=en0`, and use `tart ip --resolver arp test`.
 - Without a terminal to type the VM password (`admin`), give it to `ssh` through a small script: `SSH_ASKPASS=<script that prints admin> SSH_ASKPASS_REQUIRE=force ssh -o PubkeyAuthentication=no …`. Keep that script in a scratch folder, not the repo.
 - Tell the user when the VM needs them: the password prompts in the VM's Terminal (`admin`, twice near the start; the test removes passwordless sudo, as on a new Mac) and the Command Line Tools dialog (click Install). Wait for them rather than working around it.
 - Wait for the end by checking `pgrep -f setup.command` in the VM about once a minute, then run the README checks and report any `brew bundle` failure (`swiftlint` fails without Xcode; that's expected).

@@ -133,7 +133,7 @@ tart clone ghcr.io/cirruslabs/macos-golden-gate-vanilla:latest golden-gate-vanil
 # each test: a fresh copy with a bigger disk
 tart delete test 2>/dev/null; tart clone golden-gate-vanilla test
 tart set test --disk-size 100
-tart run test --dir=Downloads:~/Downloads:ro --dir=Applications:/Applications:ro   # no network in the VM? see the notes below
+tart run test --dir=Downloads:~/Downloads --dir=Applications:/Applications:ro   # no network in the VM? see the notes below
 ```
 
 Then start `setup.sh` in the VM, by hand or from your Mac.
@@ -186,7 +186,7 @@ Notes on the VM:
 - Like a new Mac, the image has no Xcode or Command Line Tools, so `setup.sh` installs the Command Line Tools and `swiftlint` fails (see above). If Software Update doesn't offer them, a dialog asks to install them: click Install, and the script carries on by itself. The `macos-golden-gate-xcode` image has Xcode, but it's a 70 GB download and comes with Homebrew and other tools already installed, so it's no test of a clean Mac.
 - No network in the VM (System Settings → Network shows a self-assigned `169.254.x.x` address, and `tart ip test` finds none) means Tart's built-in network isn't handing out addresses, which security software or VPN clients on the Mac can cause. Stop the VM (`tart stop test`) and run it bridged instead, so it joins your Mac's own network: add `--net-bridged=en0` to the `tart run` command above (if your Mac doesn't connect through `en0`, `route get default | grep interface` shows the one it uses). Then `tart ip --resolver arp test` finds its address.
 - Copy and paste between your Mac and the VM doesn't work with the vanilla image (that needs the Tart guest agent), so type the commands, or start them from your Mac as above.
-- Your Mac's Downloads and Applications folders are shared read-only with the VM, at `/Volumes/My Shared Files/Downloads` and `/Volumes/My Shared Files/Applications`. Downloads is a way to get an installer or other file into the VM (such as Xcode's `.xip`); copy what you need to the VM's own disk before opening it. Applications is for App Store apps, since the App Store can't be signed into in a VM: small ones, such as Blackmagic Disk Speed Test, run straight from the shared folder. Apps that install helpers or extensions, or need a sign-in, may not. Shares are set when the VM starts: to change them, stop it and run it again. Leave out `:ro` only if the VM must write to the folder, since anything in the VM could then change or delete your files.
+- Your Mac's Downloads and Applications folders are shared with the VM, at `/Volumes/My Shared Files/Downloads` and `/Volumes/My Shared Files/Applications`. Downloads goes both ways: get an installer or other file into the VM (such as Xcode's `.xip`; copy it to the VM's own disk before opening it), or save a file there in the VM to get it onto your Mac, where it belongs to you. Being writable, it also lets anything running in the VM change or delete your downloads; add `:ro` to make it read-only. Applications is read-only (`:ro`) and is for App Store apps, since the App Store can't be signed into in a VM: small ones, such as Blackmagic Disk Speed Test, run straight from the shared folder. Apps that install helpers or extensions, or need a sign-in, may not. Shares are set when the VM starts: to change them, stop it and run it again.
 - `tart list` shows your VMs; `tart delete test` removes one; `tart prune --entries=caches --older-than=0` removes downloaded images (it needs a limit such as `--older-than`).
 
 ## Open ideas
