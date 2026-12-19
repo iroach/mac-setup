@@ -10,7 +10,7 @@ Sets up a Mac for development with one command. The goal is the best setup for a
 | Rust | [rustup](https://rustup.rs) |
 | Shell | [Oh My Zsh](https://ohmyz.sh), zoxide, fzf |
 | Terminal | [Ghostty](https://ghostty.org) (pinned to the Dock) |
-| AI tools | Claude Code, Codex, Copilot CLI |
+| AI tools | Claude Code, Codex CLI, ChatGPT desktop app (includes Codex), Copilot CLI |
 | Cloud | AWS CLI, Cloudflare (`cf` with zsh tab completion, `wrangler`, `cloudflared`) |
 | Passwords | Bitwarden CLI (`bw`) |
 

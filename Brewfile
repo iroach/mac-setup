@@ -57,7 +57,8 @@ brew "openai/tools/tart"
 # --- Apps ---
 cask "ghostty"
 # No Claude desktop app: Claude Code (the CLI) is installed by setup.sh with Anthropic's installer.
-cask "codex"
+cask "codex"            # Codex CLI
+cask "chatgpt"          # Includes Codex on desktop
 cask "copilot-cli"
 cask "meld"
 cask "git-credential-manager"
