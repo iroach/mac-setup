@@ -39,6 +39,8 @@ The script:
 7. turns `~/mac-setup` into a Git repo connected to GitHub
 8. prints the installed versions, pins Ghostty to the Dock and opens it with the new shell loaded
 
+`swiftlint` needs the full Xcode app, not just the Command Line Tools. Without Xcode, its Brewfile line fails and the script warns and carries on. Install Xcode from the App Store, open it once, then run `brew install swiftlint` (or the script again).
+
 Then set your Git identity. It stays in `~/.gitconfig`, not in this repo:
 
 ```sh
@@ -131,7 +133,7 @@ tart clone ghcr.io/cirruslabs/macos-golden-gate-vanilla:latest golden-gate-vanil
 # each test: a fresh copy with a bigger disk
 tart delete test 2>/dev/null; tart clone golden-gate-vanilla test
 tart set test --disk-size 100
-tart run test
+tart run test                      # no network in the VM? see the notes below
 ```
 
 In the VM (login `admin` / `admin`), open Terminal and run:
@@ -152,7 +154,8 @@ git -C ~/mac-setup status                        # → up to date with origin/ma
 
 Notes on the VM:
 
-- The vanilla image differs from a brand-new Mac in two ways: the Xcode Command Line Tools are already installed, and `sudo` needs no password. So those two parts of the script aren't really exercised.
+- The vanilla image differs from a brand-new Mac in one way: `sudo` needs no password, so the password prompt isn't really exercised. Like a new Mac, it has no Xcode or Command Line Tools, so Homebrew installs the Command Line Tools and `swiftlint` fails (see above). The `macos-golden-gate-xcode` image has Xcode, but it's a 70 GB download and comes with Homebrew and other tools already installed, so it's no test of a clean Mac.
+- No network in the VM (System Settings → Network shows a self-assigned `169.254.x.x` address, and `tart ip test` finds none) means Tart's built-in network isn't handing out addresses, which security software or VPN clients on the Mac can cause. Stop the VM (`tart stop test`) and run it bridged instead, so it joins your Mac's own network: `tart run test --net-bridged=en0` (if your Mac doesn't connect through `en0`, `route get default | grep interface` shows the one it uses). Then `tart ip --resolver arp test` finds its address.
 - Copy and paste between your Mac and the VM doesn't work with the vanilla image (that needs the Tart guest agent), so type the commands.
 - `tart list` shows your VMs; `tart delete test` removes one; `tart prune --entries=caches --older-than=0` removes downloaded images (it needs a limit such as `--older-than`).
 
