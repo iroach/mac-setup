@@ -39,7 +39,7 @@ The script:
 7. turns `~/mac-setup` into a Git repo connected to GitHub
 8. prints the installed versions, pins Ghostty to the Dock and opens it with the new shell loaded
 
-`swiftlint` needs the full Xcode app, not just the Command Line Tools. Without Xcode, its Brewfile line fails and the script warns and carries on. Install Xcode from the App Store, open it once, then run `brew install swiftlint` (or the script again).
+`swiftlint` needs the full Xcode app, not just the Command Line Tools. Without Xcode, its Brewfile line fails and the script warns and carries on. Install Xcode, open it once, then run `brew install swiftlint` (or the script again). Xcode comes from the App Store, or from the [Apple Developer website](https://developer.apple.com/download/all/?q=xcode) (sign in with your Apple Account; no paid membership needed): download the `.xip`, open it to expand it, and move `Xcode.app` to `/Applications`. The website is also the way to get older Xcode versions, and to get Xcode in a VM, where the App Store doesn't work.
 
 Then set your Git identity. It stays in `~/.gitconfig`, not in this repo:
 
@@ -101,7 +101,7 @@ After pushing a change, `raw.githubusercontent.com` can serve the old `setup.sh`
     - the `ghostty` command on your PATH (e.g. `ghostty +list-themes`)
   - `claude/statusline-command.sh` → linked to `~/.claude/statusline-command.sh`: the Claude Code status line, styled like the robbyrussell prompt plus model and context used (`➜  mac-setup git:(main) │ Opus 5.5 │ ctx 42%`). The setup adds it to `~/.claude/settings.json` only if that file has no `statusLine` yet; by hand: `"statusLine": {"type": "command", "command": "bash ~/.claude/statusline-command.sh"}`
 - `speed-tests/`: disk and build speed tests and results
-  - `disk-speed.sh`: measure disk speed with fio, like Blackmagic Disk Speed Test but from the command line (it also works in a VM, where the App Store doesn't). `zsh ~/mac-setup/speed-tests/disk-speed.sh` tests the disk your home folder is on; add a path such as `/Volumes/Ext` to test another disk, or `--quick` to skip the large uncached read. Uses the same settings everywhere, so results from different Macs can be compared.
+  - `disk-speed.sh`: measure disk speed with fio, like Blackmagic Disk Speed Test but from the command line (it also works in a VM, without the App Store). `zsh ~/mac-setup/speed-tests/disk-speed.sh` tests the disk your home folder is on; add a path such as `/Volumes/Ext` to test another disk, or `--quick` to skip the large uncached read. Uses the same settings everywhere, so results from different Macs can be compared.
   - `results.csv`: every run, with model, VM and FileVault columns. `disk-speed.sh --save` adds a run
   - `summary.sh`: rebuilds the summary in `README.md` from `results.csv`
   - `build-speed.sh`: measure build speed by building pinned open-source projects (OpenSSL, FFmpeg, SDL with the Command Line Tools; NetNewsWire and Ghostty with Xcode) the same way on every Mac. `--project openssl` builds just one; `--save` adds the results to `build-results.csv`; `--submit` opens a GitHub issue with them, for review
@@ -133,7 +133,7 @@ tart clone ghcr.io/cirruslabs/macos-golden-gate-vanilla:latest golden-gate-vanil
 # each test: a fresh copy with a bigger disk
 tart delete test 2>/dev/null; tart clone golden-gate-vanilla test
 tart set test --disk-size 100
-tart run test --dir=Downloads:~/Downloads:ro   # no network in the VM? see the notes below
+tart run test --dir=Downloads:~/Downloads:ro --dir=Applications:/Applications:ro   # no network in the VM? see the notes below
 ```
 
 Then start `setup.sh` in the VM, by hand or from your Mac.
@@ -184,9 +184,9 @@ Notes on the VM:
 
 - In the vanilla image, `sudo` needs no password (`/etc/sudoers.d/admin-nopasswd`). The commands above remove that, so `setup.sh` asks for the password (`admin`) in the VM's Terminal, as on a new Mac.
 - Like a new Mac, the image has no Xcode or Command Line Tools, so `setup.sh` installs the Command Line Tools and `swiftlint` fails (see above). If Software Update doesn't offer them, a dialog asks to install them: click Install, and the script carries on by itself. The `macos-golden-gate-xcode` image has Xcode, but it's a 70 GB download and comes with Homebrew and other tools already installed, so it's no test of a clean Mac.
-- No network in the VM (System Settings → Network shows a self-assigned `169.254.x.x` address, and `tart ip test` finds none) means Tart's built-in network isn't handing out addresses, which security software or VPN clients on the Mac can cause. Stop the VM (`tart stop test`) and run it bridged instead, so it joins your Mac's own network: `tart run test --net-bridged=en0 --dir=Downloads:~/Downloads:ro` (if your Mac doesn't connect through `en0`, `route get default | grep interface` shows the one it uses). Then `tart ip --resolver arp test` finds its address.
+- No network in the VM (System Settings → Network shows a self-assigned `169.254.x.x` address, and `tart ip test` finds none) means Tart's built-in network isn't handing out addresses, which security software or VPN clients on the Mac can cause. Stop the VM (`tart stop test`) and run it bridged instead, so it joins your Mac's own network: add `--net-bridged=en0` to the `tart run` command above (if your Mac doesn't connect through `en0`, `route get default | grep interface` shows the one it uses). Then `tart ip --resolver arp test` finds its address.
 - Copy and paste between your Mac and the VM doesn't work with the vanilla image (that needs the Tart guest agent), so type the commands, or start them from your Mac as above.
-- Your Mac's Downloads folder is shared read-only with the VM, at `/Volumes/My Shared Files/Downloads`: a way to get an installer or other file into the VM. Copy what you need to the VM's own disk before opening it. Shares are set when the VM starts: to change them, stop it and run it again. Leave out `:ro` only if the VM must write to the folder, since anything in the VM could then change or delete your files.
+- Your Mac's Downloads and Applications folders are shared read-only with the VM, at `/Volumes/My Shared Files/Downloads` and `/Volumes/My Shared Files/Applications`. Downloads is a way to get an installer or other file into the VM (such as Xcode's `.xip`); copy what you need to the VM's own disk before opening it. Applications is for App Store apps, since the App Store can't be signed into in a VM: small ones, such as Blackmagic Disk Speed Test, run straight from the shared folder. Apps that install helpers or extensions, or need a sign-in, may not. Shares are set when the VM starts: to change them, stop it and run it again. Leave out `:ro` only if the VM must write to the folder, since anything in the VM could then change or delete your files.
 - `tart list` shows your VMs; `tart delete test` removes one; `tart prune --entries=caches --older-than=0` removes downloaded images (it needs a limit such as `--older-than`).
 
 ## Open ideas
