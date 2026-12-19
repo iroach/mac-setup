@@ -69,7 +69,7 @@ if ! sudo -n true 2>/dev/null; then   # skip the prompt if sudo already works wi
   while true; do sudo -n true; sleep 50; kill -0 "$$" || exit; done 2>/dev/null &
 fi
 
-# --- 1. Homebrew (also installs the Xcode Command Line Tools, which include git) ---
+# --- 1. Xcode Command Line Tools (which include git) and Homebrew ---
 step "Homebrew"
 # Homebrew lives in /opt/homebrew on Apple Silicon and /usr/local on Intel.
 # (sysctl, not uname -m: under Rosetta, uname -m says x86_64 on Apple Silicon too.)
@@ -78,6 +78,31 @@ if [[ "$(sysctl -n hw.optional.arm64 2>/dev/null)" == 1 ]]; then
 else
   BREW=/usr/local/bin/brew
 fi
+
+# The Command Line Tools first, so Homebrew finds them (same check as Homebrew's installer).
+# Like Homebrew, ask Software Update for them. If it doesn't offer them, which happens,
+# Homebrew opens Apple's dialog and waits for a key press; instead, open the dialog
+# here and carry on by itself once they're installed.
+CLT_GIT=/Library/Developer/CommandLineTools/usr/bin/git
+if [[ ! -e $CLT_GIT ]]; then
+  print "  Installing the Xcode Command Line Tools"
+  clt_placeholder=/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress
+  sudo touch $clt_placeholder   # makes Software Update list the Command Line Tools
+  clt_label=$(softwareupdate -l 2>/dev/null | grep -B 1 -E 'Command Line Tools' \
+    | awk -F'*' '/^ *\*/ {print $2}' | sed -e 's/^ *Label: //' -e 's/^ *//' | sort -V | tail -n1) || clt_label=""
+  if [[ -n $clt_label ]]; then
+    sudo softwareupdate -i "$clt_label" || true
+  fi
+  sudo rm -f $clt_placeholder
+  if [[ ! -e $CLT_GIT ]]; then
+    xcode-select --install 2>/dev/null || true
+    print -P "  %F{yellow}A dialog asks to install the Command Line Tools: click Install. This continues by itself when they're installed (Ctrl+C to stop).%f"
+    # The receipt is written when the install has finished, not when the first files land.
+    until [[ -e $CLT_GIT ]] && pkgutil --pkg-info com.apple.pkg.CLTools_Executables >/dev/null 2>&1; do sleep 5; done
+  fi
+  sudo xcode-select --switch /Library/Developer/CommandLineTools
+fi
+
 if [[ ! -x "$BREW" ]]; then
   NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 fi
@@ -89,6 +114,14 @@ step "Brewfile"
 # Homebrew only installs from third-party taps you have marked as trusted.
 brew tap openai/tools
 brew trust --formula openai/tools/tart openai/tools/softnet
+# git-credential-manager's installer runs with sudo, and Homebrew clears sudo's cached
+# password before its first sudo command (sudo --reset-timestamp), so that asks for the
+# password again. Install it before the rest, so the prompt comes now, not well into
+# the Brewfile. Its Brewfile line then finds it installed.
+if ! brew list --cask git-credential-manager >/dev/null 2>&1; then
+  brew install --cask git-credential-manager \
+    || print -P "  %F{yellow}Couldn't install git-credential-manager; brew bundle tries again.%f"
+fi
 # --no-upgrade: install what's missing, but leave already-installed packages at their versions.
 # --verbose: without it, brew bundle prints an "Installing …" line for every missing item up
 # front, then installs them all silently, so the Brewfile's last item looks stuck for minutes

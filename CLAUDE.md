@@ -17,7 +17,7 @@ A public repo that sets up a Mac with one command: `curl -fsSL https://raw.githu
 - It's zsh (`print -P`, `${0:A:h}`), not bash or sh.
 - Every step must be safe to rerun, and safe on a Mac that's already set up by hand: check before installing, `brew bundle --no-upgrade`, don't replace user files without a `.backup`.
 - The body stays inside `main()`, called on the last line with `</dev/tty`, so `curl … | zsh` never runs a partial download and prompts read the keyboard.
-- Git isn't available until Homebrew has installed the Command Line Tools, so nothing before step 1 may use git.
+- Git isn't available until step 1 has installed the Command Line Tools, so nothing before it may use git.
 - Third-party Homebrew taps need `brew trust --formula …` before `brew bundle`.
 
 ## Before pushing
@@ -29,9 +29,9 @@ A public repo that sets up a Mac with one command: `curl -fsSL https://raw.githu
 
 Follow README → Testing, "From your Mac". The user wants to watch: start `setup.sh` in the VM's Terminal window with `open ~/setup.command`, never hidden in an SSH session, and follow `~/setup.log` over SSH.
 
-- Start `tart run` in the background with its window (no `--no-graphics`). If `tart ip` finds no address, the Mac's security software is likely blocking Tart's NAT network: stop the VM, run it with `--net-bridged=en0`, and use `tart ip --resolver arp test`.
+- Start `tart run` in the background with its window (no `--no-graphics`) and the README's options (Downloads shared read-only). If `tart ip` finds no address, the Mac's security software is likely blocking Tart's NAT network: stop the VM, run it with `--net-bridged=en0`, and use `tart ip --resolver arp test`.
 - Without a terminal to type the VM password (`admin`), give it to `ssh` through a small script: `SSH_ASKPASS=<script that prints admin> SSH_ASKPASS_REQUIRE=force ssh -o PubkeyAuthentication=no …`. Keep that script in a scratch folder, not the repo.
-- Tell the user when the VM needs them: the Command Line Tools dialog (click Install, then press a key in the VM's Terminal window). Wait for them rather than working around it.
+- Tell the user when the VM needs them: the password prompts in the VM's Terminal (`admin`, twice near the start; the test removes passwordless sudo, as on a new Mac) and the Command Line Tools dialog (click Install). Wait for them rather than working around it.
 - Wait for the end by checking `pgrep -f setup.command` in the VM about once a minute, then run the README checks and report any `brew bundle` failure (`swiftlint` fails without Xcode; that's expected).
 - Afterwards, stop and delete only VMs you created (`tart stop test; tart delete test`), and only when the user is done looking. Keep the `golden-gate-vanilla` template.
 - This repo is **public**: no tokens, keys, email addresses or other personal details in files or commit messages. Scan before committing: `grep -rnIE 'ghp_|github_pat_|sk-|AKIA|token=|password=' . --exclude-dir=.git`.

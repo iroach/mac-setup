@@ -31,8 +31,8 @@ On an Intel Mac, the first run takes hours, not minutes: see [On an Intel Mac](#
 The script:
 
 1. downloads this repo to `~/mac-setup` (or updates it, if it's already there)
-2. asks for your password once
-3. installs Homebrew, which also installs the Xcode Command Line Tools and git. If a dialog asks to install the Command Line Tools, click Install, then press a key in Terminal when it's done
+2. asks for your password, and once more soon after, for git-credential-manager's installer (Homebrew clears the saved password before it runs an installer that needs it)
+3. installs the Xcode Command Line Tools (which include git), then Homebrew. If a dialog asks to install the Command Line Tools, click Install; the script carries on by itself when they're installed
 4. installs everything in the `Brewfile`
 5. installs Oh My Zsh, then Python (uv), Rust (rustup), Ruby, Rails and Node (mise), and Claude Code
 6. sets up the dotfiles (see below)
@@ -133,7 +133,7 @@ tart clone ghcr.io/cirruslabs/macos-golden-gate-vanilla:latest golden-gate-vanil
 # each test: a fresh copy with a bigger disk
 tart delete test 2>/dev/null; tart clone golden-gate-vanilla test
 tart set test --disk-size 100
-tart run test                      # no network in the VM? see the notes below
+tart run test --dir=Downloads:~/Downloads:ro   # no network in the VM? see the notes below
 ```
 
 Then start `setup.sh` in the VM, by hand or from your Mac.
@@ -142,6 +142,7 @@ Then start `setup.sh` in the VM, by hand or from your Mac.
 
 ```sh
 sudo diskutil apfs resizeContainer disk0s2 0     # use the bigger disk ("too small" error = already done)
+sudo rm -f /etc/sudoers.d/admin-nopasswd         # make sudo ask for the password, as on a new Mac
 curl -fsSL https://raw.githubusercontent.com/iroach/mac-setup/main/setup.sh | zsh
 ```
 
@@ -153,6 +154,7 @@ vm() { ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLev
 
 vm <<'EOF'
 sudo diskutil apfs resizeContainer disk0s2 0
+sudo rm -f /etc/sudoers.d/admin-nopasswd
 print -r -- "script -q -t 0 ~/setup.log zsh -c 'curl -fsSL https://raw.githubusercontent.com/iroach/mac-setup/main/setup.sh | zsh'" > ~/setup.command
 chmod +x ~/setup.command && open ~/setup.command
 EOF
@@ -180,9 +182,11 @@ vm 'zsh -ilc "which update-mac bwls ghostty; python --version; ruby --version; n
 
 Notes on the VM:
 
-- The vanilla image differs from a brand-new Mac in one way: `sudo` needs no password, so the password prompt isn't really exercised. Like a new Mac, it has no Xcode or Command Line Tools, so Homebrew installs the Command Line Tools and `swiftlint` fails (see above). If Software Update doesn't offer the Command Line Tools, a dialog asks to install them: click Install, and when it's done, press a key in the Terminal window that says "Press any key when the installation has completed". The `macos-golden-gate-xcode` image has Xcode, but it's a 70 GB download and comes with Homebrew and other tools already installed, so it's no test of a clean Mac.
-- No network in the VM (System Settings → Network shows a self-assigned `169.254.x.x` address, and `tart ip test` finds none) means Tart's built-in network isn't handing out addresses, which security software or VPN clients on the Mac can cause. Stop the VM (`tart stop test`) and run it bridged instead, so it joins your Mac's own network: `tart run test --net-bridged=en0` (if your Mac doesn't connect through `en0`, `route get default | grep interface` shows the one it uses). Then `tart ip --resolver arp test` finds its address.
+- In the vanilla image, `sudo` needs no password (`/etc/sudoers.d/admin-nopasswd`). The commands above remove that, so `setup.sh` asks for the password (`admin`) in the VM's Terminal, as on a new Mac.
+- Like a new Mac, the image has no Xcode or Command Line Tools, so `setup.sh` installs the Command Line Tools and `swiftlint` fails (see above). If Software Update doesn't offer them, a dialog asks to install them: click Install, and the script carries on by itself. The `macos-golden-gate-xcode` image has Xcode, but it's a 70 GB download and comes with Homebrew and other tools already installed, so it's no test of a clean Mac.
+- No network in the VM (System Settings → Network shows a self-assigned `169.254.x.x` address, and `tart ip test` finds none) means Tart's built-in network isn't handing out addresses, which security software or VPN clients on the Mac can cause. Stop the VM (`tart stop test`) and run it bridged instead, so it joins your Mac's own network: `tart run test --net-bridged=en0 --dir=Downloads:~/Downloads:ro` (if your Mac doesn't connect through `en0`, `route get default | grep interface` shows the one it uses). Then `tart ip --resolver arp test` finds its address.
 - Copy and paste between your Mac and the VM doesn't work with the vanilla image (that needs the Tart guest agent), so type the commands, or start them from your Mac as above.
+- Your Mac's Downloads folder is shared read-only with the VM, at `/Volumes/My Shared Files/Downloads`: a way to get an installer or other file into the VM. Copy what you need to the VM's own disk before opening it. Shares are set when the VM starts: to change them, stop it and run it again. Leave out `:ro` only if the VM must write to the folder, since anything in the VM could then change or delete your files.
 - `tart list` shows your VMs; `tart delete test` removes one; `tart prune --entries=caches --older-than=0` removes downloaded images (it needs a limit such as `--older-than`).
 
 ## Open ideas
