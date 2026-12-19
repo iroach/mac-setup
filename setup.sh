@@ -114,13 +114,17 @@ step "Brewfile"
 # Homebrew only installs from third-party taps you have marked as trusted.
 brew tap openai/tools
 brew trust --formula openai/tools/tart openai/tools/softnet
-# git-credential-manager's installer runs with sudo, and Homebrew clears sudo's cached
-# password before its first sudo command (sudo --reset-timestamp), so that asks for the
-# password again. Install it before the rest, so the prompt comes now, not well into
-# the Brewfile. Its Brewfile line then finds it installed.
-if ! brew list --cask git-credential-manager >/dev/null 2>&1; then
-  brew install --cask git-credential-manager \
-    || print -P "  %F{yellow}Couldn't install git-credential-manager; brew bundle tries again.%f"
+# These casks' installers run with sudo, and Homebrew clears sudo's cached password
+# before its first sudo command (sudo --reset-timestamp), so they ask for the password
+# again. Install them first, in one brew command so that's one prompt, and now rather
+# than well into the Brewfile. Their Brewfile lines then find them installed.
+sudo_casks=()
+for cask in git-credential-manager cloudflare-warp; do
+  brew list --cask $cask >/dev/null 2>&1 || sudo_casks+=($cask)
+done
+if (( ${#sudo_casks} )); then
+  brew install --cask $sudo_casks \
+    || print -P "  %F{yellow}Couldn't install all of: $sudo_casks; brew bundle tries again.%f"
 fi
 # --no-upgrade: install what's missing, but leave already-installed packages at their versions.
 # --verbose: without it, brew bundle prints an "Installing …" line for every missing item up
