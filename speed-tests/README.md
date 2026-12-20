@@ -82,7 +82,7 @@ To remove a bad run, delete its line from `results.csv` and rerun `summary.sh`.
 
 ### For comparison: Blackmagic Disk Speed Test
 
-On the MacBook Pro (host), Blackmagic Disk Speed Test showed **10,811 MB/s write** and **10,008 MB/s read**. Its write number is higher than fio's because Blackmagic writes data that's easier on the SSD; `disk-speed.sh` writes fresh random data every time. Blackmagic comes from the App Store, which can't be signed into in a macOS VM, but it runs in the VM from the Mac's own copy: share `/Applications` with the VM (see Testing in the main README) and open it from `/Volumes/My Shared Files/Applications`.
+On the MacBook Pro (host), Blackmagic Disk Speed Test showed **10,811 MB/s write** and **10,008 MB/s read**. Its write number is higher than fio's because Blackmagic writes data that's easier on the SSD; `disk-speed.sh` writes fresh random data every time. Blackmagic comes from the App Store, which can't be signed into in a macOS VM, but it runs in the VM from the Mac's own copy: share `/Applications` with the VM (see Testing in the main README) and open it from `/Volumes/My Shared Files/HostApplications`.
 
 ## Build speed
 
