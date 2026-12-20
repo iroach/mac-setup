@@ -41,8 +41,8 @@ The best-case run for each model, built from `results.csv` by [`summary.sh`](sum
 What it shows:
 
 - The MacBook Pro's SSD is the fastest: about 14 GB/s reads and 5.6 GB/s writes.
-- A VM keeps most of the host's sequential write speed, but reads at under half of it, and small random reads and writes are about 7× slower than on the host.
-- For large files, the VM is still faster than the Mac mini running directly. For small random I/O (builds, package installs, databases), the Mac mini is 2–4× faster than the VM.
+- The Tart VM row is from 2026-11-21 (raw disk, 4 GB RAM): sequential writes close to the host's, reads at under half, small random I/O about 7× slower. A newer test (2026-12-20: macOS 27.3 image, ASIF disk, 8 GB RAM) measured much better: about 95% of the host's writes, 80% of its reads and two-thirds to three-quarters of its random I/O (see [Tart disk options](#tart-disk-options)).
+- For large files, the VM is faster than the Mac mini running directly. In the 2026-11-21 test the Mac mini was 2–4× faster for small random I/O (builds, package installs, databases); in the newer one the VM is faster at that too.
 - **Keep FileVault off in VMs.** With it on, the VM's sequential reads are about 3× slower (about 1,850 MB/s instead of 6,500; see the FileVault-on VM runs in `results.csv`). It makes no difference on the host (Apple silicon encrypts the SSD in hardware either way), and the VM's disk file is already protected by the host's FileVault.
 
 The Tart VM was built from Apple's IPSW (`tart create --from-ipsw=latest --disk-size 100`) on the MacBook Pro: 4 CPUs, 4 GB RAM, 100 GB disk (raw format), bridged networking. The MacBook Pro has a 1 TB SSD.
@@ -84,25 +84,35 @@ To remove a bad run, delete its line from `results.csv` and rerun `summary.sh`.
 
 On the MacBook Pro (host), Blackmagic Disk Speed Test showed **10,811 MB/s write** and **10,008 MB/s read**. Its write number is higher than fio's because Blackmagic writes data that's easier on the SSD; `disk-speed.sh` writes fresh random data every time. Blackmagic comes from the App Store, which can't be signed into in a macOS VM, but it runs in the VM from the Mac's own copy: share `/Applications` with the VM (see Testing in the main README) and open it from `/Volumes/My Shared Files/HostApplications`.
 
-### Tart disk options (Blackmagic, not yet verified)
+### Tart disk options
 
-`tart run` takes `--root-disk-opts` to change how the VM's disk is handled: `sync=none` doesn't wait for writes to reach the SSD, and `caching=cached` lets the host's memory cache the VM's disk. On 2026-12-19, Blackmagic Disk Speed Test was run in a Tart VM on the MacBook Pro with each setting (macOS 27.3 vanilla image, ASIF disk, 18 CPUs, 8 GB RAM, FileVault off, bridged networking). Speeds were read off Blackmagic by eye, from one session per setting, so they're rough:
+`tart run` takes `--root-disk-opts` to change how the VM's disk is handled: `sync=none` doesn't wait for writes to reach the SSD, and `caching=cached` lets the host's memory cache the VM's disk. [`vm-disk-options.sh`](vm-disk-options.sh) measures each setting unattended: it clones a VM, and for each setting restarts it, waits until it's idle, and runs `disk-speed.sh` in it 3 times; it also measures the host before and after, and records the disk image's size and the host's file cache, free memory and swap after every run. Raw results are in [`vm-disk-options-results.csv`](vm-disk-options-results.csv).
 
-| `--root-disk-opts` | Read (MB/s) | Write (MB/s) |
-|---|---|---|
-| none (default) | about 4,000 | about 6,000 |
-| `sync=none` | about 5,000 | about 5,000 |
-| `caching=cached` | about 11,000 (the first two runs were slower) | about 3,000 |
-| `caching=cached,sync=none` | about the host's | well below the default |
-| Host, for comparison | 10,008 | 10,811 |
+```sh
+zsh ~/mac-setup/speed-tests/vm-disk-options.sh golden-gate-vanilla --bridged en0   # about 75 minutes; leave the Mac alone
+```
 
-What it suggests:
+On 2026-12-20, on the MacBook Pro (macOS 27.3 vanilla image, ASIF disk, 4 CPUs, 8 GB RAM, FileVault off, bridged networking). Medians of 3 runs; percentages are of the host's "before" run:
 
-- **`caching=cached`** makes repeated reads faster than the host's SSD, because they come from the host's memory (the first runs, before the test file was cached, were slower), and it makes writes much slower, since each write is copied into that cache too. It may help a VM that reads the same files again and again, such as repeated builds, but Blackmagic only measures large files.
-- **`sync=none`** made no clear difference: its numbers are within Blackmagic's run-to-run variation of the default's. It also risks a corrupted VM disk if the host crashes, so it isn't worth using on this evidence.
-- Keep the default for now; the README's test steps use it.
+| `--root-disk-opts` | Seq. write (MB/s) | Seq. read (MB/s) | Seq. read, uncached (MB/s) | Random 4K read (IOPS) | Disk image (max) | Host file cache | Host free memory |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| Host, before | 5,595 | 13,873 | 13,984 | 25,579 | | 3.0 GB | 79% |
+| none (default) | 5,323 (95%) | 11,138 (80%) | 11,027 (79%) | 19,048 (74%) | 54 GB | 6.4 GB | 77% |
+| `sync=none` | 5,323 (95%) | 10,813 (78%) | 10,901 (78%) | 19,378 (76%) | 119 GB | 6.4 GB | 78% |
+| `caching=cached` | 1,624 (29%) | 8,874 (64%) | 9,332 (67%) | 39,202 (153%) | 54 GB | 7.9 GB | 63% |
+| `caching=cached,sync=none` | 1,970 (35%) | 5,297 (38%) | 7,123 (51%) | 41,579 (163%) | 119 GB | 10.8 GB | 70% |
+| none again (drift check) | 5,334 (95%) | 10,912 (79%) | 11,013 (79%) | 16,922 (66%) | 54 GB | 3.0 GB | 82% |
+| Host, after | 5,616 | 13,963 | 10,315 | 25,211 | | 4.4 GB | 82% |
 
-**A more controlled test is needed to confirm this.** These were single sessions of a GUI tool, with nothing else controlled. To verify: run `disk-speed.sh --save` in the VM several times with each setting (it writes fresh random data and measures uncached reads and small random I/O, which Blackmagic doesn't), keep the host quiet, restart the VM between settings so neither cache carries over, compare medians, and try a raw-format disk too. `build-speed.sh` would show whether `caching=cached` helps real builds.
+What it shows:
+
+- **Keep the default.** A VM gets about 95% of the host's write speed, about 80% of its read speed and two-thirds to three-quarters of its random I/O. Runs were steady (writes within about 3%), and the drift check matched the first runs.
+- **`sync=none` doesn't make anything faster**, and the disk image grows by about what each run writes, past the disk's size (119 GB for a 100 GB disk), until the VM is next started without it. A host crash can also lose writes or corrupt the VM's disk.
+- **`caching=cached` is a trade-off:** random I/O beats the host's (it's served from the host's memory, while the files fit), but writes drop to under a third and large-file reads are slower, and it takes host memory (free memory fell about 15 points). It might suit a VM doing small reads on a small set of files; not general use.
+- **Both together** is the worst for sequential reads, with the same random gain.
+- The host was unchanged after about 400 GB of writes, except one uncached read (10,315 against 13,984), which may be noise.
+
+Blackmagic Disk Speed Test in the same kind of VM showed reads of about 4,000 MB/s with the default, where `disk-speed.sh` measured about 11,000, and its numbers varied a lot from run to run, so use `disk-speed.sh` to compare VMs.
 
 ## Build speed
 
