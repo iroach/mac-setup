@@ -84,6 +84,26 @@ To remove a bad run, delete its line from `results.csv` and rerun `summary.sh`.
 
 On the MacBook Pro (host), Blackmagic Disk Speed Test showed **10,811 MB/s write** and **10,008 MB/s read**. Its write number is higher than fio's because Blackmagic writes data that's easier on the SSD; `disk-speed.sh` writes fresh random data every time. Blackmagic comes from the App Store, which can't be signed into in a macOS VM, but it runs in the VM from the Mac's own copy: share `/Applications` with the VM (see Testing in the main README) and open it from `/Volumes/My Shared Files/Applications`.
 
+### Tart disk options (Blackmagic, not yet verified)
+
+`tart run` takes `--root-disk-opts` to change how the VM's disk is handled: `sync=none` doesn't wait for writes to reach the SSD, and `caching=cached` lets the host's memory cache the VM's disk. On 2026-12-19, Blackmagic Disk Speed Test was run in a Tart VM on the MacBook Pro with each setting (macOS 27.3 vanilla image, ASIF disk, 18 CPUs, 8 GB RAM, FileVault off, bridged networking). Speeds were read off Blackmagic by eye, from one session per setting, so they're rough:
+
+| `--root-disk-opts` | Read (MB/s) | Write (MB/s) |
+|---|---|---|
+| none (default) | about 4,000 | about 6,000 |
+| `sync=none` | about 5,000 | about 5,000 |
+| `caching=cached` | about 11,000 (the first two runs were slower) | about 3,000 |
+| `caching=cached,sync=none` | about the host's | well below the default |
+| Host, for comparison | 10,008 | 10,811 |
+
+What it suggests:
+
+- **`caching=cached`** makes repeated reads faster than the host's SSD, because they come from the host's memory (the first runs, before the test file was cached, were slower), and it makes writes much slower, since each write is copied into that cache too. It may help a VM that reads the same files again and again, such as repeated builds, but Blackmagic only measures large files.
+- **`sync=none`** made no clear difference: its numbers are within Blackmagic's run-to-run variation of the default's. It also risks a corrupted VM disk if the host crashes, so it isn't worth using on this evidence.
+- Keep the default for now; the README's test steps use it.
+
+**A more controlled test is needed to confirm this.** These were single sessions of a GUI tool, with nothing else controlled. To verify: run `disk-speed.sh --save` in the VM several times with each setting (it writes fresh random data and measures uncached reads and small random I/O, which Blackmagic doesn't), keep the host quiet, restart the VM between settings so neither cache carries over, compare medians, and try a raw-format disk too. `build-speed.sh` would show whether `caching=cached` helps real builds.
+
 ## Build speed
 
 How fast each Mac builds native code, measured with [`build-speed.sh`](build-speed.sh). It builds pinned versions of open-source projects the same way on every Mac and times them. Every run is in [`build-results.csv`](build-results.csv); the summary below shows each machine's best time per project.
