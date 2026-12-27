@@ -27,13 +27,15 @@ A public repo that sets up a Mac with one command: `curl -fsSL https://raw.githu
 
 ## Testing in a Tart VM (as an agent)
 
-Follow README → Testing, "From your Mac". The user wants to watch: start `setup.sh` in the VM's Terminal window with `open ~/setup.command`, never hidden in an SSH session, and follow `~/setup.log` over SSH.
+Follow README → Testing, "From your Mac". The user wants to watch: start `setup.sh` in the VM's Terminal window with `open -F ~/setup.command`, never hidden in an SSH session, and follow `~/setup.log` over SSH.
 
-- Start `tart run` in the background with its window (no `--no-graphics`) and the README's options (`--dir=HostDownloads:…` and `--dir=HostApplications:…:ro`; every time a VM starts, since Tart doesn't save shares). If `tart ip` finds no address, the Mac's security software is likely blocking Tart's NAT network: stop the VM, run it with `--net-bridged=en0`, and use `tart ip --resolver arp test`.
+- Name each VM with the next unused number (`test1`, `test2`, …; see `tart list`) rather than replacing an old one, and set the same computer name inside it (README) as soon as SSH works, before starting another copy: the copies share one name, and macOS shows a dialog when two are on the network.
+- Start `tart run` in the background with its window (no `--no-graphics`) and the README's options (`--dir=HostDownloads:…` and `--dir=HostApplications:…:ro`; every time a VM starts, since Tart doesn't save shares). If `tart ip` finds no address, the Mac's security software is likely blocking Tart's NAT network: stop the VM, run it with `--net-bridged=en0`, and use `tart ip --resolver arp <name>`.
 - Without a terminal to type the VM password (`admin`), give it to `ssh` through a small script: `SSH_ASKPASS=<script that prints admin> SSH_ASKPASS_REQUIRE=force ssh -o PubkeyAuthentication=no …`. Keep that script in a scratch folder, not the repo.
-- Tell the user when the VM needs them: the password prompts in the VM's Terminal (`admin`, twice near the start; the test removes passwordless sudo, as on a new Mac) and the Command Line Tools dialog (click Install). Wait for them rather than working around it.
+- The password prompts in the VM's Terminal are answered by `expect` (README → Testing), so don't ask the user to type `admin`. This is only for the preconfigured VM's `admin` / `admin` login; never handle a real password this way. Don't bring back passwordless sudo: the prompts should still appear, as on a new Mac (`grep -c Password: ~/setup.log` counts them).
+- If the Command Line Tools dialog appears, tell the user to click Install, and wait for them rather than working around it.
 - Wait for the end by checking `pgrep -f setup.command` in the VM about once a minute, then run the README checks and report any `brew bundle` failure (`swiftlint` fails without Xcode; that's expected).
-- Afterwards, stop and delete only VMs you created (`tart stop test; tart delete test`), and only when the user is done looking. Keep the `golden-gate-vanilla` template.
+- Afterwards, stop and delete only VMs you created (`tart stop <name>; tart delete <name>`), and only when the user is done looking. Keep the `golden-gate-vanilla` template.
 - This repo is **public**: no tokens, keys, email addresses or other personal details in files or commit messages. Scan before committing: `grep -rnIE 'ghp_|github_pat_|sk-|AKIA|token=|password=' . --exclude-dir=.git`.
 - Commit with the GitHub noreply address for the `iroach` account, not a personal email.
 - The repo belongs to the `iroach` GitHub account. If `gh` is logged in to several accounts, push with that one: `GH_TOKEN=$(gh auth token -u iroach) git push` or `gh auth switch -u iroach`.
