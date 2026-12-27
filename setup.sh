@@ -287,6 +287,25 @@ done
 
 print -P "\n%F{green}Done.%f"
 
+# --- Save screenshots and screen recordings to Downloads (skipped if you've already chosen a folder) ---
+# macOS 27 has a key for each; older versions use location for both.
+if [[ "$(sw_vers -productVersion)" == (<27->)(|.*) ]]; then
+  CAPTURE_KEYS=(location-screenshot location-screenrecording)
+else
+  CAPTURE_KEYS=(location)
+fi
+CAPTURE_CHANGED=
+for key in $CAPTURE_KEYS; do
+  if ! defaults read com.apple.screencapture "$key" >/dev/null 2>&1; then
+    defaults write com.apple.screencapture "$key" -string "$HOME/Downloads"
+    CAPTURE_CHANGED=1
+  fi
+done
+if [[ -n "$CAPTURE_CHANGED" ]]; then
+  killall SystemUIServer 2>/dev/null || true   # restart it so the setting is picked up
+  print "Set screenshots and screen recordings to save to ~/Downloads (folders you'd already chosen are kept)."
+fi
+
 # --- Pin Ghostty to the Dock (skipped if it's already there) ---
 if [[ -d /Applications/Ghostty.app ]] \
    && ! defaults read com.apple.dock persistent-apps 2>/dev/null | grep -q 'file:///Applications/Ghostty.app/'; then

@@ -37,7 +37,7 @@ The script:
 5. installs Oh My Zsh, then Python (uv), Rust (rustup), Ruby, Rails and Node (mise), and Claude Code
 6. sets up the dotfiles (see below)
 7. turns `~/mac-setup` into a Git repo connected to GitHub
-8. prints the installed versions, pins Ghostty to the Dock and opens it with the new shell loaded
+8. prints the installed versions, saves screenshots and screen recordings to Downloads (unless you've already chosen a folder), pins Ghostty to the Dock and opens it with the new shell loaded
 
 Cloudflare WARP needs two steps by hand: open it and allow its VPN configuration (or network extension) when macOS asks, then sign in, to your Cloudflare Zero Trust team or with the free consumer WARP. Until then it does nothing.
 
