@@ -41,6 +41,17 @@ add_line() {
   grep -qxF "$line" "$file" || print -r -- "$line" >> "$file"
 }
 
+# Download an installer script to a file, retrying if the server has a brief problem, and
+# stop if it can't be downloaded. (With `sh -c "$(curl …)"` a failed download runs an empty
+# script, which counts as success.)
+fetch_installer() {
+  local url="$1" file="$2"
+  if ! curl -fsSL --retry 4 --retry-all-errors "$url" -o "$file"; then
+    print -P "%F{red}Couldn't download $url. Check your network, then run setup.sh again; it carries on where it stopped.%f"
+    return 1
+  fi
+}
+
 main() {
 
 # Find the rest of the repo (Brewfile, dotfiles). If this script was run straight
@@ -104,7 +115,10 @@ if [[ ! -e $CLT_GIT ]]; then
 fi
 
 if [[ ! -x "$BREW" ]]; then
-  NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+  installer=$(mktemp)
+  fetch_installer https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh "$installer"
+  NONINTERACTIVE=1 /bin/bash "$installer"
+  rm -f "$installer"
 fi
 eval "$("$BREW" shellenv)"
 add_line "eval \"\$($BREW shellenv)\"" ~/.zprofile
@@ -119,7 +133,7 @@ brew trust --formula openai/tools/tart openai/tools/softnet
 # again. Install them first, in one brew command so that's one prompt, and now rather
 # than well into the Brewfile. Their Brewfile lines then find them installed.
 sudo_casks=()
-for cask in git-credential-manager cloudflare-warp; do
+for cask in git-credential-manager cloudflare-warp tailscale-app; do
   brew list --cask $cask >/dev/null 2>&1 || sudo_casks+=($cask)
 done
 if (( ${#sudo_casks} )); then
@@ -139,7 +153,10 @@ fi
 # --- 3. Oh My Zsh (before editing ~/.zshrc, since its installer replaces that file) ---
 step "Oh My Zsh"
 if [[ ! -d ~/.oh-my-zsh ]]; then
-  RUNZSH=no CHSH=no sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
+  installer=$(mktemp)
+  fetch_installer https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh "$installer"
+  RUNZSH=no CHSH=no sh "$installer" --unattended
+  rm -f "$installer"
 fi
 
 # Oh My Zsh plugins: add ours to the plugins=(...) list, keeping any already there.
@@ -304,6 +321,22 @@ done
 if [[ -n "$CAPTURE_CHANGED" ]]; then
   killall SystemUIServer 2>/dev/null || true   # restart it so the setting is picked up
   print "Set screenshots and screen recordings to save to ~/Downloads (folders you'd already chosen are kept)."
+fi
+
+# --- Terminal: close the window when the shell exits cleanly (skipped if you've already chosen) ---
+# Settings > Profiles > Shell > "When the shell exits", for the default profile only.
+# shellExitAction: 0 = close, 1 = close if the shell exited cleanly, 2 = don't close.
+TERMINAL_PROFILE=$(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null) || TERMINAL_PROFILE=""
+if [[ -n "$TERMINAL_PROFILE" ]]; then
+  profile_plist=$(mktemp)
+  if defaults export com.apple.Terminal - 2>/dev/null \
+       | plutil -extract "Window Settings.${TERMINAL_PROFILE//./\\.}" xml1 -o "$profile_plist" - >/dev/null 2>&1 \
+     && ! plutil -extract shellExitAction raw -o - "$profile_plist" >/dev/null 2>&1 \
+     && plutil -insert shellExitAction -integer 1 "$profile_plist" \
+     && defaults write com.apple.Terminal "Window Settings" -dict-add "$TERMINAL_PROFILE" "$(<"$profile_plist")"; then
+    print "Terminal windows will close when the shell exits cleanly (after you quit and reopen Terminal)."
+  fi
+  rm -f "$profile_plist"
 fi
 
 # --- Pin Ghostty to the Dock (skipped if it's already there) ---

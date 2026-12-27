@@ -12,6 +12,7 @@ Sets up a Mac for development with one command. The goal is the best setup for a
 | Terminal | [Ghostty](https://ghostty.org) (pinned to the Dock) |
 | AI tools | Claude Code, Codex CLI, ChatGPT desktop app (includes Codex), Copilot CLI |
 | Cloud | AWS CLI, Cloudflare (`cf` with zsh tab completion, `wrangler`, `cloudflared`, WARP client) |
+| VPN | [Tailscale](https://tailscale.com) (menu bar app) |
 | Passwords | Bitwarden CLI (`bw`) |
 
 Each language version is managed by exactly one tool, so there is never any doubt about which `python`, `ruby` or `node` you get. Homebrew is not used for language versions.
@@ -31,15 +32,17 @@ On an Intel Mac, the first run takes hours, not minutes: see [On an Intel Mac](#
 The script:
 
 1. downloads this repo to `~/mac-setup` (or updates it, if it's already there)
-2. asks for your password, and once more soon after, for the git-credential-manager and Cloudflare WARP installers (Homebrew clears the saved password before it runs an installer that needs it)
+2. asks for your password, and once more soon after, for the git-credential-manager, Cloudflare WARP and Tailscale installers (Homebrew clears the saved password before it runs an installer that needs it)
 3. installs the Xcode Command Line Tools (which include git), then Homebrew. If a dialog asks to install the Command Line Tools, click Install; the script carries on by itself when they're installed
 4. installs everything in the `Brewfile`
 5. installs Oh My Zsh, then Python (uv), Rust (rustup), Ruby, Rails and Node (mise), and Claude Code
 6. sets up the dotfiles (see below)
 7. turns `~/mac-setup` into a Git repo connected to GitHub
-8. prints the installed versions, saves screenshots and screen recordings to Downloads (unless you've already chosen a folder), pins Ghostty to the Dock and opens it with the new shell loaded
+8. prints the installed versions, saves screenshots and screen recordings to Downloads (unless you've already chosen a folder), sets Terminal windows to close when the shell exits cleanly (unless you've already chosen; takes effect when Terminal is reopened), pins Ghostty to the Dock and opens it with the new shell loaded
 
 Cloudflare WARP needs two steps by hand: open it and allow its VPN configuration (or network extension) when macOS asks, then sign in, to your Cloudflare Zero Trust team or with the free consumer WARP. Until then it does nothing.
+
+Tailscale also needs two steps by hand: open it and allow its VPN configuration and system extension when macOS asks, then sign in. Tailscale and WARP can conflict over routes and DNS, so if one misbehaves, disconnect the other.
 
 `swiftlint` needs the full Xcode app, not just the Command Line Tools. Without Xcode, its Brewfile line fails and the script warns and carries on. Install Xcode, open it once, then run `brew install swiftlint` (or the script again). Xcode comes from the App Store, or from the [Apple Developer website](https://developer.apple.com/download/all/?q=xcode) (sign in with your Apple Account; no paid membership needed): download the `.xip`, open it to expand it, and move `Xcode.app` to `/Applications`. The website is also the way to get older Xcode versions, and to get Xcode in a VM, where the App Store doesn't work.
 
@@ -135,9 +138,10 @@ brew install openai/tools/tart     # may first need: brew trust --formula openai
 tart clone ghcr.io/cirruslabs/macos-golden-gate-vanilla:latest golden-gate-vanilla
 
 # each test: a fresh copy with a bigger disk
-tart delete test 2>/dev/null; tart clone golden-gate-vanilla test
-tart set test --disk-size 100
-tart run test --dir=HostDownloads:~/Downloads --dir=HostApplications:/Applications:ro   # no network in the VM? see the notes below
+VM=test1                           # the next unused number: test1, test2, … (see tart list)
+tart clone golden-gate-vanilla $VM
+tart set $VM --disk-size 100
+tart run $VM --dir=HostDownloads:~/Downloads --dir=HostApplications:/Applications:ro   # no network in the VM? see the notes below
 ```
 
 Then start `setup.sh` in the VM, by hand or from your Mac.
@@ -145,29 +149,38 @@ Then start `setup.sh` in the VM, by hand or from your Mac.
 **By hand:** in the VM (login `admin` / `admin`), open Terminal and run:
 
 ```sh
+sudo scutil --set ComputerName test1             # the VM's own name: copies all start with the same one,
+sudo scutil --set LocalHostName test1            # and macOS complains when two are on the network
 sudo diskutil apfs resizeContainer disk0s2 0     # use the bigger disk ("too small" error = already done)
 sudo rm -f /etc/sudoers.d/admin-nopasswd         # make sudo ask for the password, as on a new Mac
 curl -fsSL https://raw.githubusercontent.com/iroach/mac-setup/main/setup.sh | zsh
 ```
 
-**From your Mac** (over SSH, so it also suits an agent such as Claude Code). `setup.sh` still runs in a Terminal window in the VM, so you can watch it and answer its prompts there, and a copy of its output goes to `~/setup.log` in the VM:
+**From your Mac** (over SSH, so it also suits an agent such as Claude Code). `setup.sh` still runs in a Terminal window in the VM, so you can watch it and type there if needed. `expect` enters the VM's password (`admin`) whenever `Password:` appears; the prompts still show, as on a new Mac. A copy of its output goes to `~/setup.log` in the VM:
 
 ```sh
-IP=$(tart ip --wait 120 test)                    # if the VM runs bridged, add --resolver arp
+VM=test1                                         # the VM you started
+IP=$(tart ip --wait 120 $VM)                     # if the VM runs bridged, add --resolver arp
 vm() { ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR admin@$IP "$@"; }   # password: admin
 
+vm "sudo scutil --set ComputerName $VM; sudo scutil --set LocalHostName $VM"   # avoids "name already in use"
 vm <<'EOF'
 sudo diskutil apfs resizeContainer disk0s2 0
 sudo rm -f /etc/sudoers.d/admin-nopasswd
-print -r -- "script -q -t 0 ~/setup.log zsh -c 'curl -fsSL https://raw.githubusercontent.com/iroach/mac-setup/main/setup.sh | zsh'" > ~/setup.command
-chmod +x ~/setup.command && open ~/setup.command
+cat > ~/setup.exp <<'EXP'
+spawn -noecho zsh -c "curl -fsSL https://raw.githubusercontent.com/iroach/mac-setup/main/setup.sh | zsh"
+interact -nobuffer -o "Password:" { send "admin\r" }
+exit [lindex [wait] 3]
+EXP
+print -r -- "script -q -t 0 ~/setup.log expect ~/setup.exp" > ~/setup.command
+chmod +x ~/setup.command && open -F ~/setup.command
 EOF
 
 vm 'tail -f ~/setup.log'                         # follow it (Ctrl+C stops following, not the script)
 vm 'pgrep -f setup.command'                      # no output: it has finished
 ```
 
-`open` starts the `.command` file in Terminal without the "allow control of Terminal" prompt that scripting Terminal would trigger. To stop typing the password, add your SSH key once: `vm 'mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys' < ~/.ssh/id_ed25519.pub`.
+`open` starts the `.command` file in Terminal without the "allow control of Terminal" prompt that scripting Terminal would trigger. `-F` stops Terminal from also reopening an old window saved in the image, left from when it was built (its last commands include `defaults write NSGlobalDomain AppleKeyboardUIMode -int 3`). To stop typing the password, add your SSH key once: `vm 'mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys' < ~/.ssh/id_ed25519.pub`.
 
 Then check, in the Ghostty window it opens:
 
@@ -186,13 +199,13 @@ vm 'zsh -ilc "which update-mac bwls ghostty; python --version; ruby --version; n
 
 Notes on the VM:
 
-- In the vanilla image, `sudo` needs no password (`/etc/sudoers.d/admin-nopasswd`). The commands above remove that, so `setup.sh` asks for the password (`admin`) in the VM's Terminal, as on a new Mac.
+- In the vanilla image, `sudo` needs no password (`/etc/sudoers.d/admin-nopasswd`). The commands above remove that, so `setup.sh` asks for the password in the VM's Terminal, as on a new Mac. Started from your Mac, it's entered for you; by hand, type `admin`. Only do this in a VM with the image's default login, never with a real password.
 - Like a new Mac, the image has no Xcode or Command Line Tools, so `setup.sh` installs the Command Line Tools and `swiftlint` fails (see above). If Software Update doesn't offer them, a dialog asks to install them: click Install, and the script carries on by itself. The `macos-golden-gate-xcode` image has Xcode, but it's a 70 GB download and comes with Homebrew and other tools already installed, so it's no test of a clean Mac.
-- No network in the VM (System Settings → Network shows a self-assigned `169.254.x.x` address, and `tart ip test` finds none) means Tart's built-in network isn't handing out addresses, which security software or VPN clients on the Mac can cause. Stop the VM (`tart stop test`) and run it bridged instead, so it joins your Mac's own network: add `--net-bridged=en0` to the `tart run` command above (if your Mac doesn't connect through `en0`, `route get default | grep interface` shows the one it uses). Then `tart ip --resolver arp test` finds its address.
+- No network in the VM (System Settings → Network shows a self-assigned `169.254.x.x` address, and `tart ip $VM` finds none) means Tart's built-in network isn't handing out addresses, which security software or VPN clients on the Mac can cause. Stop the VM (`tart stop $VM`) and run it bridged instead, so it joins your Mac's own network: add `--net-bridged=en0` to the `tart run` command above (if your Mac doesn't connect through `en0`, `route get default | grep interface` shows the one it uses). Then `tart ip --resolver arp $VM` finds its address.
 - Copy and paste between your Mac and the VM doesn't work with the vanilla image (that needs the Tart guest agent), so type the commands, or start them from your Mac as above.
 - Your Mac's Downloads and Applications folders are shared with the VM, at `/Volumes/My Shared Files/HostDownloads` and `/Volumes/My Shared Files/HostApplications` (named so they aren't mistaken for the VM's own folders). Downloads goes both ways: get an installer or other file into the VM (such as Xcode's `.xip`; copy it to the VM's own disk before opening it), or save a file there in the VM to get it onto your Mac, where it belongs to you. Being writable, it also lets anything running in the VM change or delete your downloads; add `:ro` to make it read-only. Applications is read-only (`:ro`) and is for App Store apps, since the App Store can't be signed into in a VM: small ones, such as Blackmagic Disk Speed Test, run straight from the shared folder. Apps that install helpers or extensions, or need a sign-in, may not. Shares are set when the VM starts: to change them, stop it and run it again.
 - Shut the VM down from inside it (Apple menu → Shut Down) when its files matter: `tart stop` asks it to shut down but forces it off after 30 seconds, and in one test files written just before it were lost.
-- `tart list` shows your VMs; `tart delete test` removes one; `tart prune --entries=caches --older-than=0` removes downloaded images (it needs a limit such as `--older-than`).
+- `tart list` shows your VMs; `tart delete test1` removes one; `tart prune --entries=caches --older-than=0` removes downloaded images (it needs a limit such as `--older-than`).
 
 ## Open ideas
 
