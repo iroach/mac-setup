@@ -34,7 +34,7 @@ Follow README → Testing, "From your Mac". The user wants to watch: start `setu
 - Without a terminal to type the VM password (`admin`), give it to `ssh` through a small script: `SSH_ASKPASS=<script that prints admin> SSH_ASKPASS_REQUIRE=force ssh -o PubkeyAuthentication=no …`. Keep that script in a scratch folder, not the repo.
 - The password prompts in the VM's Terminal are answered by `expect` (README → Testing), so don't ask the user to type `admin`. This is only for the preconfigured VM's `admin` / `admin` login; never handle a real password this way. Don't bring back passwordless sudo: the prompts should still appear, as on a new Mac (`grep -c Password: ~/setup.log` counts them).
 - If the Command Line Tools dialog appears, tell the user to click Install, and wait for them rather than working around it.
-- Wait for the end by checking `pgrep -f setup.command` in the VM about once a minute, then run the README checks and report any `brew bundle` failure (`swiftlint` fails without Xcode; that's expected).
+- Wait for the end by checking `pgrep -f setup.command` in the VM about once a minute, then run the README checks and report any `brew bundle` failure (none is expected; `swiftlint` is skipped without Xcode).
 - Afterwards, stop and delete only VMs you created (`tart stop <name>; tart delete <name>`), and only when the user is done looking. Keep the `golden-gate-vanilla` template.
 - This repo is **public**: no tokens, keys, email addresses or other personal details in files or commit messages. Scan before committing: `grep -rnIE 'ghp_|github_pat_|sk-|AKIA|token=|password=' . --exclude-dir=.git`.
 - Commit with the GitHub noreply address for the `iroach` account, not a personal email.
