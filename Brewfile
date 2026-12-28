@@ -30,7 +30,7 @@ brew "wget"
 brew "cmake"
 # brew "watchman"        # off: for React Native (Metro) and Jest watch mode. Uncomment to install.
 # brew "cocoapods"       # off: projects pin it in their Gemfile (`bundle exec pod`). Uncomment to install.
-brew "swiftlint"
+brew "swiftlint" if MacOS::Xcode.installed?   # needs the full Xcode app; run setup.sh again after installing Xcode
 # No JDK: if a project needs Java, `mise use java@temurin-21` (prebuilt, per project, works on Intel).
 # brew "pkl"             # off: only used for a workshop. Uncomment to install.
 # brew "postgresql@17"   # off: not needed on every Mac. Uncomment to install, or run it in Docker per project.
