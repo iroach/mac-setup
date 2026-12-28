@@ -99,8 +99,15 @@ if [[ ! -e $CLT_GIT ]]; then
   print "  Installing the Xcode Command Line Tools"
   clt_placeholder=/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress
   sudo touch $clt_placeholder   # makes Software Update list the Command Line Tools
-  clt_label=$(softwareupdate -l 2>/dev/null | grep -B 1 -E 'Command Line Tools' \
-    | awk -F'*' '/^ *\*/ {print $2}' | sed -e 's/^ *Label: //' -e 's/^ *//' | sort -V | tail -n1) || clt_label=""
+  # A new Mac often doesn't list them at first, so keep asking for up to two minutes.
+  clt_deadline=$(( SECONDS + 120 ))
+  while true; do
+    clt_label=$(softwareupdate -l 2>/dev/null | grep -B 1 -E 'Command Line Tools' \
+      | awk -F'*' '/^ *\*/ {print $2}' | sed -e 's/^ *Label: //' -e 's/^ *//' | sort -V | tail -n1) || clt_label=""
+    [[ -z $clt_label ]] && (( SECONDS < clt_deadline )) || break
+    print "  Software Update doesn't list them yet; asking again in 10 seconds"
+    sleep 10
+  done
   if [[ -n $clt_label ]]; then
     sudo softwareupdate -i "$clt_label" || true
   fi
@@ -326,6 +333,7 @@ fi
 # --- Terminal: close the window when the shell exits cleanly (skipped if you've already chosen) ---
 # Settings > Profiles > Shell > "When the shell exits", for the default profile only.
 # shellExitAction: 0 = close, 1 = close if the shell exited cleanly, 2 = don't close.
+TERMINAL_CHANGED=
 TERMINAL_PROFILE=$(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null) || TERMINAL_PROFILE=""
 if [[ -n "$TERMINAL_PROFILE" ]]; then
   profile_plist=$(mktemp)
@@ -334,7 +342,8 @@ if [[ -n "$TERMINAL_PROFILE" ]]; then
      && ! plutil -extract shellExitAction raw -o - "$profile_plist" >/dev/null 2>&1 \
      && plutil -insert shellExitAction -integer 1 "$profile_plist" \
      && defaults write com.apple.Terminal "Window Settings" -dict-add "$TERMINAL_PROFILE" "$(<"$profile_plist")"; then
-    print "Terminal windows will close when the shell exits cleanly (after you quit and reopen Terminal)."
+    print "Terminal windows will close when the shell exits cleanly."
+    TERMINAL_CHANGED=1
   fi
   rm -f "$profile_plist"
 fi
@@ -353,6 +362,11 @@ if [[ -d /Applications/Ghostty.app ]] && open -a Ghostty 2>/dev/null; then
   print "Opened Ghostty with the new setup."
 else
   print "Open a new terminal to load the new shell setup."
+fi
+
+# Terminal reads its settings only when it starts. Printed last so it isn't missed.
+if [[ -n "$TERMINAL_CHANGED" ]] && pgrep -axq Terminal; then   # -a: count it even though this script runs in it
+  print -P "\n%F{yellow}Quit Terminal (Cmd+Q) and reopen it to finish; closing its windows isn't enough.%f"
 fi
 }
 
