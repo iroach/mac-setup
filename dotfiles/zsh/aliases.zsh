@@ -28,3 +28,7 @@ bwls() {
     | sort -f \
     | column -t -s $'\t'
 }
+
+# ghb: open the current repo on github.com. Takes gh browse arguments:
+# ghb 46 (issue or PR), ghb setup.sh:20 (file at a line), ghb -s (settings).
+alias ghb='gh browse'

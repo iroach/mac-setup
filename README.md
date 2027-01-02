@@ -105,6 +105,7 @@ After pushing a change, `raw.githubusercontent.com` can serve the old `setup.sh`
   - `zsh/aliases.zsh` → linked to `~/.oh-my-zsh/custom/aliases.zsh` (Oh My Zsh loads it automatically). It contains:
     - `update-mac`: pull the latest setup, upgrade Homebrew packages and rerun the setup
     - `bwls [search]`: a readable list of Bitwarden items, name and username only. Unlock first: `export BW_SESSION="$(bw unlock --raw)"`
+    - `ghb`: open the current repo on github.com (`gh browse`); `ghb 46` opens an issue or PR
     - the `ghostty` command on your PATH (e.g. `ghostty +list-themes`)
   - `claude/statusline-command.sh` → linked to `~/.claude/statusline-command.sh`: the Claude Code status line, styled like the robbyrussell prompt plus model and context used (`➜  mac-setup git:(main) │ Opus 5.5 │ ctx 42%`). The setup adds it to `~/.claude/settings.json` only if that file has no `statusLine` yet; by hand: `"statusLine": {"type": "command", "command": "bash ~/.claude/statusline-command.sh"}`
 - `speed-tests/`: disk and build speed tests and results
